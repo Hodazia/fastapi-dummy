@@ -23,4 +23,5 @@ members = [
     "microservice-1",
     "microservice-2",
     "cardvault_be",
+    "microservice-3",
 ]
