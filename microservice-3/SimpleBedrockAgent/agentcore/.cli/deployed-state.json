@@ -1,10 +1,10 @@
 {
   "targets": {
     "default": {
+      "stackArn": "arn:aws:cloudformation:ap-south-1:941377154442:stack/AgentCore-SimpleBedrockAgent-default/445e35b0-0146-11f2-838a-06ffd3d5dc1f",
       "resources": {
         "credentials": {}
-      },
-      "stackArn": "arn:aws:cloudformation:ap-south-1:941377154442:stack/AgentCore-SimpleBedrockAgent-default/1be8d920-0121-11f2-be83-0affc3eff545"
+      }
     }
   }
 }

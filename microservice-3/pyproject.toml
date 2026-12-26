@@ -1,7 +1,7 @@
 [project]
 name = "microservice-3"
 version = "0.1.0"
-description = "Add your description here"
+description = "LangChain agent for AWS Bedrock AgentCore Runtime"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
@@ -9,5 +9,6 @@ dependencies = [
     "boto3>=1.45.8",
     "langchain>=1.7.1",
     "langchain-aws>=1.10.4",
+    "langgraph>=1.2.12",
     "python-dotenv>=1.2.2",
 ]

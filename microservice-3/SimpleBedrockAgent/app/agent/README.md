@@ -1,20 +1,34 @@
 # agent-python-langchain
 
-A LangChain agent on AgentCore Runtime, calling Claude through Amazon Bedrock.
+A LangChain agent on AgentCore Runtime, calling Amazon Nova Lite through Amazon Bedrock.
 The agent is built with `create_agent`, keeps conversation history per Runtime
-session, and streams its response.
+session, and returns `{"response": "..."}`.
 
 ## What's here
 
-- `main.py`: the agent. A `BedrockAgentCoreApp` wraps an async entrypoint
-  that reads `prompt` from the payload, runs the agent, and streams each
-  completed model message back as a JSON event of content blocks. An
-  `InMemorySaver` checkpointer keyed on the Runtime session id carries history
-  between turns.
-- `model/load.py`: creates the Bedrock chat model with `init_chat_model`.
+- `main.py`: the agent. A `BedrockAgentCoreApp` wraps a `invoke(payload, context)`
+  entrypoint that reads `prompt` from the payload, runs the agent, and returns
+  the final assistant message. An `InMemorySaver` checkpointer keyed on the
+  Runtime session id carries history between turns.
+- `model/agent.py`: creates the Bedrock chat model (`ChatBedrockConverse`) and
+  registers the tools from `model/tools.py`.
+- `model/load.py`: alternative model factory using `init_chat_model`.
 - `pyproject.toml`: Python dependencies, managed with
   [uv](https://docs.astral.sh/uv/). `agentcore create` has already run
   `uv sync` for you (unless you passed `--skip-install`), so `.venv/` is ready.
+
+## Model / region
+
+The deployment target is `ap-south-1` (Mumbai). In that region, Nova models
+must be called through a cross-region inference profile:
+
+- `BEDROCK_MODEL_ID=apac.amazon.nova-lite-v1:0` (set in `agentcore/.env.local`
+  and in `agentcore/agentcore.json` `envVars`).
+- `AWS_REGION` defaults to `ap-south-1` when not injected by AgentCore Runtime.
+
+If you change the deployment region, change `BEDROCK_MODEL_ID` to an inference
+profile valid there (for example `us.amazon.nova-lite-v1:0` or the raw
+`amazon.nova-lite-v1:0` in `us-east-1`).
 
 ## Develop
 

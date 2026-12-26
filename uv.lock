@@ -1110,6 +1110,7 @@ dependencies = [
     { name = "boto3" },
     { name = "langchain" },
     { name = "langchain-aws" },
+    { name = "langgraph" },
     { name = "python-dotenv" },
 ]
 
@@ -1119,6 +1120,7 @@ requires-dist = [
     { name = "boto3", specifier = ">=1.45.8" },
     { name = "langchain", specifier = ">=1.7.1" },
     { name = "langchain-aws", specifier = ">=1.10.4" },
+    { name = "langgraph", specifier = ">=1.2.12" },
     { name = "python-dotenv", specifier = ">=1.2.2" },
 ]
 

@@ -1,40 +1,9 @@
+"""Compatibility entrypoint: deploy either main.py or agent2.py."""
 
-from bedrock_agentcore.runtime import BedrockAgentCoreApp
-
-from agent import create_bedrock_agent
-
-
-# Initialize AgentCore application
-app = BedrockAgentCoreApp()
-
-# Initialize agent once when the runtime starts
-agent = create_bedrock_agent()
-
-
-@app.entrypoint
-def invoke(payload, context):
-
-    prompt = payload.get("prompt")
-
-    if not prompt or not isinstance(prompt, str):
-        raise ValueError("A valid prompt is required")
-
-    # Invoke LangChain agent
-    response = agent.invoke({
-        "messages": [
-            {
-                "role": "user",
-                "content": prompt
-            }
-        ]
-    })
-
-    # Extract final assistant response
-    final_message = response["messages"][-1]
-
-    return {
-        "response": final_message.content
-    }
+try:
+    from main import app, invoke
+except ModuleNotFoundError:  # when imported as package `app.agent2`
+    from app.main import app, invoke
 
 
 if __name__ == "__main__":

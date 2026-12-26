@@ -10,7 +10,13 @@
       "entrypoint": "main.py",
       "codeLocation": "app/agent",
       "runtimeVersion": "PYTHON_3_14",
-      "protocol": "HTTP"
+      "protocol": "HTTP",
+      "envVars": [
+        {
+          "name": "BEDROCK_MODEL_ID",
+          "value": "apac.amazon.nova-lite-v1:0"
+        }
+      ]
     }
   ]
 }

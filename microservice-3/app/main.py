@@ -1,54 +1,48 @@
-
 from bedrock_agentcore.runtime import BedrockAgentCoreApp
+from langgraph.checkpoint.memory import InMemorySaver
 
-from agent import create_bedrock_agent
+from agnt import create_bedrock_agent
 
-
-# Initialize AgentCore application
 app = BedrockAgentCoreApp()
 
-# Initialize agent once when the runtime starts
-agent = create_bedrock_agent()
+# Initialize agent once when the runtime starts.
+# InMemorySaver keyed on the AgentCore session_id keeps per-session history.
+checkpointer = InMemorySaver()
+agent = create_bedrock_agent(checkpointer=checkpointer)
 
 
-# @app.entrypoint
-# def invoke(payload, context):
+@app.entrypoint
+def invoke(payload, context):
+    prompt = payload.get("prompt")
 
-#     prompt = payload.get("prompt")
+    if not prompt or not isinstance(prompt, str):
+        raise ValueError("A valid prompt is required")
 
-#     if not prompt or not isinstance(prompt, str):
-#         raise ValueError("A valid prompt is required")
+    config = {}
+    if context and getattr(context, "session_id", None):
+        config = {"configurable": {"thread_id": context.session_id}}
 
-#     # Invoke LangChain agent
-#     response = agent.invoke({
-#         "messages": [
-#             {
-#                 "role": "user",
-#                 "content": prompt
-#             }
-#         ]
-#     })
-
-#     # Extract final assistant response
-#     final_message = response["messages"][-1]
-
-#     return {
-#         "response": final_message.content
-#     }
-
-def simple_test():
-    response = agent.invoke({
-        "messages": [
-            {
-                "role": "user",
-                "content": "Tell me about India?"
-            }
-        ]
-    })
+    response = agent.invoke(
+        {"messages": [{"role": "user", "content": prompt}]},
+        config=config,
+    )
 
     final_message = response["messages"][-1]
+    return {"response": _text_content(final_message.content)}
 
-    print("response", final_message.content[1]["text"])
+
+def _text_content(content):
+    """Return only text blocks; Nova can include reasoning_content blocks."""
+    if isinstance(content, str):
+        return content
+    parts = []
+    for block in content:
+        if isinstance(block, dict) and block.get("type") == "text":
+            parts.append(block.get("text", ""))
+        elif getattr(block, "type", None) == "text":
+            parts.append(getattr(block, "text", ""))
+    return "".join(parts) if parts else str(content)
+
 
 if __name__ == "__main__":
-    simple_test()
+    app.run()
