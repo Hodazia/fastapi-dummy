@@ -24,4 +24,5 @@ members = [
     "microservice-2",
     "cardvault_be",
     "microservice-3",
+    "notion_productivity",
 ]
