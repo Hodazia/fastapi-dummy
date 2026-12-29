@@ -2,53 +2,45 @@
 import asyncio
 import logging
 
-from fastmcp import Client
-from fastmcp.client.auth import OAuth
-from langchain.mcp import MCPAdapter
-
-from config import NOTION_MCP_URL
-from agent import create_bedrock_agent,AgentDebugHandler
-
-debug_handler = AgentDebugHandler()
-
+from connections import create_mcp_clients
+from tool_registry import load_allowed_tools
+from factory import create_productivity_agent
+from oauth_compat import install_oauth_compatibility
+from langgraph.types import Command
 
 logging.basicConfig(level=logging.INFO)
 
-logger = logging.getLogger(__name__)
 
+async def main():
 
-async def run_agent():
+    install_oauth_compatibility()
 
-    notion_auth = OAuth(
-        client_name="Notion Productivity Agent"
-    )
+    # 1. Create three independent MCP clients.
+    clients = create_mcp_clients()
 
-    notion_client = Client(
-        NOTION_MCP_URL,
-        auth=notion_auth
-    )
+    # 2. Discover tools and release discovery sessions.
+    tools = await load_allowed_tools(clients)
 
-    async with MCPAdapter(notion_client) as adapter:
+    print("\nRegistered tools:")
 
-        # Discover all tools from Notion.
-        mcp_tools = await adapter.list_tools()
+    for tool in tools:
+        print(" -", tool.name)
 
-        print("\nDiscovered Notion MCP tools:")
+    # 3. Create the agent.
+    agent = create_productivity_agent(tools)
 
-        for tool in mcp_tools:
-            print(f"- {tool.name}")
+    config = {
+        "configurable": {
+            "thread_id": "local-development-user"
+        }
+    }
 
-        # Register only the tools allowed by our agent.
-        agent = create_bedrock_agent(mcp_tools)
+    # Continue with your existing CLI loop here.
+    # Keep the same agent and thread ID for approval/resume.
 
-        print("\nNotion Productivity Agent is ready.")
-        print("Type exit to stop.\n")
+    while True:
 
-        messages = []
-
-        while True:
-
-            prompt = input("You: ").strip()
+            prompt = input("\nYou: ").strip()
 
             if prompt.lower() in {"exit", "quit"}:
                 break
@@ -56,43 +48,108 @@ async def run_agent():
             if not prompt:
                 continue
 
-            messages.append({
-                "role": "user",
-                "content": prompt
-            })
-
             try:
 
-                result = await agent.ainvoke({
-                    "messages": messages},
-                    config={
-                        "callbacks": [debug_handler],
-                        "recursion_limit":10
-                    }
+                result = await agent.ainvoke(
+                    {
+                        "messages": [
+                            {
+                                "role": "user",
+                                "content": prompt,
+                            }
+                        ]
+                    },
+                    config=config,
                 )
 
-                messages = result["messages"]
+                interrupts = result.get("__interrupt__", ())
 
-                final_message = messages[-1]
+                if interrupts:
 
-                print("\nAssistant:")
-                print(final_message.content)
-                print()
+                    print("\n[APPROVAL REQUIRED]")
 
-            except Exception:
+                    for interrupt in interrupts:
+                        print(interrupt.value)
 
-                # Do not silently lose the conversation state
-                # when an invocation fails.
-                messages.pop()
+                    # This CLI demonstration supports the
+                    # application-level approval interrupt.
+                    #
+                    # MCP server elicitation is a different
+                    # interrupt type and must be answered
+                    # using its requested response schema.
 
-                logger.exception(
-                    "Agent invocation failed"
+                    first = interrupts[0].value
+
+                    if isinstance(first, dict) and (
+                        first.get("type") == "mcp_elicitation"
+                    ):
+                        print(
+                            "\n[MCP ELICITATION] "
+                            "Server requested structured input. "
+                            "Connect a trusted approval UI before "
+                            "resuming this operation."
+                        )
+                        continue
+
+                    decision = input(
+                        "\nApprove this operation? (yes/no): "
+                    ).strip().lower()
+
+                    if decision == "yes":
+
+                        result = await agent.ainvoke(
+                            Command(
+                                resume={
+                                    "decisions": [
+                                        {"type": "approve"}
+                                    ]
+                                }
+                            ),
+                            config=config,
+                        )
+
+                    else:
+
+                        result = await agent.ainvoke(
+                            Command(
+                                resume={
+                                    "decisions": [
+                                        {
+                                            "type": "reject",
+                                            "message": (
+                                                "User rejected "
+                                                "the operation."
+                                            ),
+                                        }
+                                    ]
+                                }
+                            ),
+                            config=config,
+                        )
+
+                if result.get("__interrupt__"):
+                    print(
+                        "\nOperation is still awaiting "
+                        "additional input or approval."
+                    )
+                    continue
+
+                messages = result.get("messages", [])
+
+                if messages:
+                    print("\nAssistant:")
+                    print(messages[-1].content)
+
+            except Exception as exc:
+
+                logging.exception(
+                    "Agent execution failed"
                 )
 
                 print(
-                    "\nRequest failed. Check the application logs.\n"
+                    f"\nAgent error: {exc}"
                 )
 
 
 if __name__ == "__main__":
-    asyncio.run(run_agent())
+    asyncio.run(main())
